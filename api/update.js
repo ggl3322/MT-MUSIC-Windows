@@ -1,14 +1,14 @@
 // 更新检查走自己的站点：服务端访问 GitHub API 再返回精简结果，国内手机不必直连 api.github.com
 // 三端版本线分开：?platform=android 只看 android-v*，?platform=windows 只看 windows-v*，?platform=ios 只看 ios-v*
 // 兼容旧版统一标签 v*（含对应平台安装包时也算）
-const REPO = 'ggl3322/MT-MUSIC';
+const REPOS = { android: 'ggl3322/MT-MUSIC-Android', ios: 'ggl3322/MT-MUSIC-iOS', windows: 'ggl3322/MT-MUSIC-Windows' };
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 's-maxage=120, stale-while-revalidate=600');
   const platform = (req.query?.platform || '').toLowerCase();
   const prefix = platform === 'android' ? 'android-v' : platform === 'windows' ? 'windows-v' : platform === 'ios' ? 'ios-v' : '';
   const ext = platform === 'android' ? '.apk' : platform === 'windows' ? '.exe' : platform === 'ios' ? '.ipa' : '';
   try {
-    const r = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`, {
+    const r = await fetch(`https://api.github.com/repos/${REPOS[platform] || 'ggl3322/MT-MUSIC'}/releases?per_page=20`, {
       headers: { 'User-Agent': 'MT-Music-Update-Check', 'Accept': 'application/vnd.github+json' },
       signal: AbortSignal.timeout(6000),
     });
