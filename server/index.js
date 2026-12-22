@@ -103,14 +103,37 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
     if (url.pathname === '/api/search') {
-      const q = url.searchParams.get('q') ?? '', offset = +(url.searchParams.get('offset') ?? 0);
-      const key = q + '|' + offset;
-      const hit = searchCache.get(key);
-      if (hit && Date.now() - hit.at < 60 * 1000) return sendJson(res, { songs: hit.songs });
-      const songs = await ne.searchSongs(q, 30, offset);
-      if (searchCache.size > 50) searchCache.delete(searchCache.keys().next().value);
-      searchCache.set(key, { at: Date.now(), songs });
-      return sendJson(res, { songs });
+      const sp = url.searchParams, action = sp.get('action') || '';
+      const clamp = (v, min, max, dft) => { const n = Number(v); return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.floor(n))) : dft; };
+      try {
+        if (action === 'artistSongs') {
+          const id = Number(sp.get('id') ?? 0);
+          if (!id) return sendJson(res, { songs: [], total: 0 });
+          return sendJson(res, await ne.artistSongs(id, clamp(sp.get('limit'), 1, 60, 30), clamp(sp.get('offset'), 0, 100000, 0), sp.get('order') || 'hot'));
+        }
+        if (action === 'album') {
+          const id = Number(sp.get('id') ?? 0);
+          if (!id) return sendJson(res, { album: null, songs: [] });
+          return sendJson(res, await ne.albumDetail(id));
+        }
+        const q = sp.get('q') ?? '', type = sp.get('type') || 'song';
+        const limit = clamp(sp.get('limit'), 1, 60, type === 'song' ? 30 : 20);
+        const offset = clamp(sp.get('offset'), 0, 100000, 0);
+        if (!q.trim()) return sendJson(res, { songs: [], artists: [], albums: [], playlists: [], total: 0 });
+        const key = type + '|' + q + '|' + offset + '|' + limit;
+        const hit = searchCache.get(key);
+        if (hit && Date.now() - hit.at < 60 * 1000) return sendJson(res, hit.data);
+        let data;
+        if (type === 'artist') data = await ne.searchArtists(q, limit, offset);
+        else if (type === 'album') data = await ne.searchAlbums(q, limit, offset);
+        else if (type === 'playlist') data = await ne.searchPlaylists(q, limit, offset);
+        else data = await ne.searchSongsPage(q, limit, offset);
+        if (searchCache.size > 80) searchCache.delete(searchCache.keys().next().value);
+        searchCache.set(key, { at: Date.now(), data });
+        return sendJson(res, data);
+      } catch (e) {
+        return sendJson(res, { songs: [], artists: [], albums: [], playlists: [], total: 0, error: String(e?.message || e) });
+      }
     }
     if (url.pathname === '/api/hot') return sendJson(res, { hot: await hotWithCovers(url.searchParams.has('refresh')) });
     if (url.pathname === '/api/update') {

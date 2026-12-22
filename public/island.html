@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MT Music Island</title>
+<style>
+:root{--ease:cubic-bezier(.32,.72,0,1);--spring:cubic-bezier(.32,1.18,.32,1)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#fff;-webkit-user-select:none;user-select:none;cursor:default}
+#island{position:relative;width:100%;height:100%;overflow:hidden;border-radius:28px;background:rgba(18,15,22,.72);border:1px solid rgba(255,255,255,.16);display:flex;align-items:center;box-shadow:0 14px 34px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.16);transition:border-radius .28s var(--ease);touch-action:none}
+#island.expanded{border-radius:30px}
+#island.dragging{cursor:grabbing}
+#glow{position:absolute;inset:-35%;z-index:0;background-position:center;background-size:cover;filter:blur(30px) saturate(1.7);opacity:.25;transform:scale(1.18);pointer-events:none;transition:opacity .5s var(--ease)}
+#shade{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(16,13,20,.38),rgba(16,13,20,.58))}
+#island::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,0) 46%);}
+/* 收起态：旋转小封面 + 歌名 + 律动波形条 */
+#mini{position:relative;z-index:2;display:flex;align-items:center;gap:10px;width:100%;height:100%;padding:0 15px 0 9px;min-width:0}
+#island.expanded #mini{display:none}
+.disc{width:38px;height:38px;border-radius:50%;overflow:hidden;flex:none;background:linear-gradient(145deg,rgba(255,255,255,.3),rgba(255,255,255,.08));box-shadow:0 4px 12px rgba(0,0,0,.4);}
+.disc img{width:100%;height:100%;object-fit:cover;display:block;visibility:hidden;animation:spin 14s linear infinite;animation-play-state:paused}
+#island.playing .disc img{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+.mini-t{flex:1;min-width:0;text-align:left}
+.mini-t b{display:block;font-size:13px;font-weight:700;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-t span{display:block;margin-top:2px;font-size:10.5px;color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wave{display:flex;align-items:center;gap:2.5px;height:20px;flex:none;padding-right:1px}
+#wave i{display:block;width:2.5px;border-radius:2px;background:rgba(255,255,255,.9);height:5px;transform:scaleY(.45);transform-origin:center;animation:wv 1s ease-in-out infinite;animation-play-state:paused}
+#island.playing #wave i{animation-play-state:running;transform:none}
+#wave i:nth-child(1){animation-delay:-.9s;height:6px}
+#wave i:nth-child(2){animation-delay:-.55s;height:12px}
+#wave i:nth-child(3){animation-delay:-.2s;height:17px}
+#wave i:nth-child(4){animation-delay:-.7s;height:10px}
+#wave i:nth-child(5){animation-delay:-.35s;height:7px}
+@keyframes wv{0%,100%{transform:scaleY(.32)}50%{transform:scaleY(1)}}
+/* 展开态：封面、歌名歌手、上一首/播放暂停/下一首、进度条、一行逐字歌词 */
+#full{position:relative;z-index:2;display:none;flex-direction:column;width:100%;height:100%;padding:12px 16px 10px}
+#island.expanded #full{display:flex}
+#full .top{display:flex;align-items:center;gap:10px;min-width:0}
+.fullArt{width:52px;height:52px;border-radius:15px;overflow:hidden;flex:none;background:linear-gradient(145deg,rgba(255,255,255,.28),rgba(255,255,255,.08));box-shadow:0 8px 20px rgba(0,0,0,.42)}
+.fullArt img{width:100%;height:100%;object-fit:cover;display:block;visibility:hidden}
+.info{flex:1;min-width:0}
+.info b{display:block;font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info span{display:block;margin-top:3px;font-size:11px;color:rgba(255,255,255,.64);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrls{display:flex;align-items:center;gap:8px;flex:none}
+/* 玻璃圆钮：上下首 38px、播放暂停 46px，半透明白底 + 细描边 + 背景模糊，实心 SVG 与主界面 dock 同款 */
+.ibtn{position:relative;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.24);-webkit-backdrop-filter:blur(18px) saturate(1.45);backdrop-filter:blur(18px) saturate(1.45);cursor:pointer;padding:0;outline:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 12px rgba(0,0,0,.26);transition:background .18s ease,transform .16s var(--spring),border-color .18s ease}
+.ibtn:hover{background:rgba(255,255,255,.24);border-color:rgba(255,255,255,.4)}
+.ibtn:active{transform:scale(.9);background:rgba(255,255,255,.3)}
+.ibtn.sm{width:38px;height:38px}
+.ibtn.lg{width:46px;height:46px;background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.3)}
+.ibtn.lg:hover{background:rgba(255,255,255,.28)}
+.ibtn svg{display:block;fill:currentColor;pointer-events:none}
+.ibtn.sm svg{width:16px;height:16px}
+.ibtn.lg svg{width:20px;height:20px}
+.ibtn .ic{position:absolute;inset:0;display:grid;place-items:center;transition:opacity .16s ease,transform .28s var(--spring)}
+.ibtn .ic-pause{opacity:0;transform:scale(.62) rotate(-8deg)}
+#island.playing .ibtn .ic-play{opacity:0;transform:scale(.62) rotate(8deg)}
+#island.playing .ibtn .ic-pause{opacity:1;transform:none}
+.prog{position:relative;height:3px;border-radius:99px;background:rgba(255,255,255,.22);margin-top:11px;overflow:hidden;flex:none}
+.prog i{position:absolute;inset:0;border-radius:99px;background:rgba(255,255,255,.92);transform-origin:left center;transform:scaleX(0);will-change:transform}
+.lyric{flex:1;display:flex;align-items:center;margin-top:8px;font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;color:rgba(255,255,255,.94);letter-spacing:.2px}
+.lyric .lc{opacity:.28;transition:opacity .16s linear}
+.lyric .lc.lit{opacity:1}
+</style>
+</head>
+<body>
+<div id="island">
+  <div id="glow"></div>
+  <div id="shade"></div>
+  <div id="mini">
+    <div class="disc"><img id="miniCover" alt=""></div>
+    <div class="mini-t"><b id="miniTitle">MT Music</b><span id="miniArtist">点一首歌开始</span></div>
+    <div id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div id="full">
+    <div class="top">
+      <div class="fullArt"><img id="bigCover" alt=""></div>
+      <div class="info"><b id="bigTitle">MT Music</b><span id="bigArtist">点一首歌开始</span></div>
+      <div class="ctrls">
+        <button class="ibtn sm" id="prevBtn" aria-label="上一首"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+        <button class="ibtn lg" id="playBtn" aria-label="播放/暂停"><span class="ic ic-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span><span class="ic ic-pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="4.5" width="3.6" height="15" rx="1.6"/><rect x="13.4" y="4.5" width="3.6" height="15" rx="1.6"/></svg></span></button>
+        <button class="ibtn sm" id="nextBtn" aria-label="下一首"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+      </div>
+    </div>
+    <div class="prog"><i id="progFill"></i></div>
+    <div class="lyric" id="lyricLine"></div>
+  </div>
+</div>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const islandEl = $('island');
+  const TI = window.__TAURI_INTERNALS__;
+  const invoke = (cmd, args) => (TI && TI.invoke) ? TI.invoke(cmd, args || {}) : Promise.resolve(null);
+  let state = null, recvPerf = 0, lastId = null, coverShown = '', lyricText = '', lyricChars = [], litN = -1;
+  let expanded = false, hover = false, autoTimer = 0;
+
+  function buildLyric(text){
+    const box = $('lyricLine');
+    box.textContent = '';
+    lyricChars = []; litN = -1;
+    if(!text){ const sp = document.createElement('span'); sp.className = 'lc'; sp.textContent = '暂无歌词'; box.appendChild(sp); lyricChars = []; return; }
+    for(const ch of Array.from(text)){
+      const sp = document.createElement('span');
+      sp.className = 'lc'; sp.textContent = ch;
+      box.appendChild(sp); lyricChars.push(sp);
+    }
+    litN = 0;
+    for(const c of lyricChars) c.classList.remove('lit');
+  }
+
+  function setExpanded(v){
+    v = !!v;
+    if(expanded === v) return;
+    expanded = v;
+    islandEl.classList.toggle('expanded', v);
+    invoke('island_set_expanded', { expanded: v }).catch(()=>{});
+  }
+  function autoExpand(){
+    setExpanded(true);
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(() => { if(!hover) setExpanded(false); }, 3000);
+  }
+
+  function applyState(st){
+    if(!st || typeof st !== 'object') return;
+    state = st; recvPerf = performance.now();
+    islandEl.classList.toggle('playing', !!st.playing);
+    if(st.id !== lastId){
+      if(lastId !== null && st.id) autoExpand();
+      lastId = st.id;
+      $('miniTitle').textContent = st.title || 'MT Music';
+      $('miniArtist').textContent = [st.artist, st.album].filter(Boolean).join(' · ') || '点一首歌开始';
+      $('bigTitle').textContent = st.title || 'MT Music';
+      $('bigArtist').textContent = [st.artist, st.album].filter(Boolean).join(' · ') || '点一首歌开始';
+    }
+    const cover = st.cover || '';
+    if(cover !== coverShown){
+      coverShown = cover;
+      const a = $('miniCover'), b = $('bigCover');
+      if(cover){
+        a.src = cover; b.src = cover;
+        a.style.visibility = 'visible'; b.style.visibility = 'visible';
+        $('glow').style.backgroundImage = 'url("' + cover.replace(/"/g, '%22') + '")';
+        $('glow').style.opacity = '.66';
+      } else {
+        a.removeAttribute('src'); b.removeAttribute('src');
+        a.style.visibility = 'hidden'; b.style.visibility = 'hidden';
+        $('glow').style.backgroundImage = 'none';
+        $('glow').style.opacity = '.25';
+      }
+    }
+    const lt = st.lyric || '';
+    if(lt !== lyricText){ lyricText = lt; buildLyric(lt); }
+  }
+
+  let polling = false;
+  async function poll(){
+    if(polling) return;
+    polling = true;
+    try{
+      const raw = await invoke('island_get');
+      if(raw){
+        let st = null;
+        try{ st = typeof raw === 'string' ? JSON.parse(raw) : raw; }catch{}
+        if(st && st.id !== undefined) applyState(st);
+      }
+    }catch{}
+    polling = false;
+  }
+  setInterval(poll, 100);
+  poll();
+
+  function frame(){
+    if(state){
+      const dur = state.dur || 0;
+      let pos = state.pos || 0;
+      if(state.playing) pos += (performance.now() - recvPerf) / 1000;
+      if(dur > 0) pos = Math.max(0, Math.min(dur, pos));
+      const p = dur > 0 ? Math.min(1, pos / dur) : 0;
+      $('progFill').style.transform = 'scaleX(' + p.toFixed(4) + ')';
+      if(lyricChars.length){
+        const lstart = state.lstart || 0, lend = state.lend || (lstart + 6);
+        const lp = Math.max(0, Math.min(1, (pos - lstart) / Math.max(.2, lend - lstart)));
+        const n = lp >= 1 ? lyricChars.length : Math.floor(lp * lyricChars.length);
+        if(n !== litN){
+          for(let i = 0; i < lyricChars.length; i++) lyricChars[i].classList.toggle('lit', i < n);
+          litN = n;
+        }
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // 悬停展开 / 离开收起
+  islandEl.addEventListener('pointerenter', () => {
+    hover = true; clearTimeout(autoTimer); setExpanded(true);
+  });
+  islandEl.addEventListener('pointerleave', () => {
+    hover = false;
+    if(expanded){
+      clearTimeout(autoTimer);
+      autoTimer = setTimeout(() => { if(!hover) setExpanded(false); }, 420);
+    }
+  });
+
+  // 拖动换位置（松手后由 Rust 记住位置）；双击恢复主窗口
+  let dragDown = false, pid = null, downX = 0, downY = 0, lastX = 0, lastY = 0, dragMoved = false, dragJustEnded = -1000;
+  let pendX = 0, pendY = 0, dragRaf = 0;
+  function flushDrag(){
+    dragRaf = 0;
+    if(!pendX && !pendY) return;
+    const dx = pendX, dy = pendY; pendX = 0; pendY = 0;
+    invoke('island_drag', { dx, dy }).catch(()=>{});
+  }
+  islandEl.addEventListener('pointerdown', e => {
+    if(e.button > 0 || e.target.closest('button')) return;
+    dragDown = true; dragMoved = false; pid = e.pointerId;
+    downX = lastX = e.clientX; downY = lastY = e.clientY;
+    try{ islandEl.setPointerCapture(e.pointerId); }catch{}
+  });
+  islandEl.addEventListener('pointermove', e => {
+    if(!dragDown || e.pointerId !== pid) return;
+    if(!dragMoved){
+      if(Math.hypot(e.clientX - downX, e.clientY - downY) < 4) return;
+      dragMoved = true; islandEl.classList.add('dragging');
+    }
+    pendX += e.clientX - lastX; pendY += e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    if(!dragRaf) dragRaf = requestAnimationFrame(flushDrag);
+  });
+  function endDrag(e){
+    if(!dragDown || (e && e.pointerId !== pid)) return;
+    dragDown = false; pid = null;
+    try{ if(e) islandEl.releasePointerCapture(e.pointerId); }catch{}
+    if(dragMoved){
+      if(dragRaf){ cancelAnimationFrame(dragRaf); dragRaf = 0; }
+      if(pendX || pendY){ const dx = pendX, dy = pendY; pendX = pendY = 0; invoke('island_drag', { dx, dy }).catch(()=>{}); }
+      invoke('island_drag_end').catch(()=>{});
+      dragMoved = false; islandEl.classList.remove('dragging');
+      dragJustEnded = performance.now();
+    }
+  }
+  islandEl.addEventListener('pointerup', endDrag);
+  islandEl.addEventListener('pointercancel', endDrag);
+  islandEl.addEventListener('dblclick', e => {
+    if(e.target.closest('button')) return;
+    if(performance.now() - dragJustEnded < 350) return;
+    invoke('island_cmd', { cmd: 'restore' }).catch(()=>{});
+  });
+
+  $('prevBtn').addEventListener('click', e => { e.stopPropagation(); invoke('island_cmd', { cmd: 'prev' }).catch(()=>{}); });
+  $('nextBtn').addEventListener('click', e => { e.stopPropagation(); invoke('island_cmd', { cmd: 'next' }).catch(()=>{}); });
+  $('playBtn').addEventListener('click', e => { e.stopPropagation(); invoke('island_cmd', { cmd: 'toggle' }).catch(()=>{}); });
+})();
+</script>
+</body>
+</html>
