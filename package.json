@@ -1,6 +1,6 @@
 {
   "name": "mt-music",
-  "version": "0.1.8",
+  "version": "0.2.5",
   "private": true,
   "type": "module",
   "description": "MT Music by hlll — self-built music player",

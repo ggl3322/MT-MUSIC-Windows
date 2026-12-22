@@ -40,7 +40,11 @@ async function dailyFor(c, force = false) {
 let hotCache = { at: 0, data: null };
 let hotInflight = null;
 // 更新检查代理：App/本地页只问本站，由服务端访问 GitHub Releases（国内不必直连 api.github.com）
-// 三端版本线分开：?platform=android 只看 android-v*，?platform=windows 只看 windows-v*，?platform=ios 只看 ios-v*，兼容旧统一标签 v*
+// 三端版本线分开：?platform=android 只看 android-v*，?platform=windows 只看 windows-v*，?platform=ios 只看 ios-v*
+// 只查各端新仓库，只认对应平台标签 + 对应安装包；旧统一仓库 MT-MUSIC 与旧 v* 标签不再使用
+const UPDATE_REPOS = { android: 'ggl3322/MT-MUSIC-Android', ios: 'ggl3322/MT-MUSIC-iOS', windows: 'ggl3322/MT-MUSIC-Windows' };
+const UPDATE_PREFIX = { android: 'android-v', windows: 'windows-v', ios: 'ios-v' };
+const UPDATE_EXT = { android: '.apk', windows: '.exe', ios: '.ipa' };
 const updateCache = new Map();
 function normalizePlatform(p) {
   p = String(p || '').toLowerCase();
@@ -48,21 +52,20 @@ function normalizePlatform(p) {
 }
 async function latestRelease(platform) {
   platform = normalizePlatform(platform);
+  const repo = UPDATE_REPOS[platform], prefix = UPDATE_PREFIX[platform], ext = UPDATE_EXT[platform];
+  if (!repo || !prefix || !ext) return { tag: '', assets: [] };
   const hit = updateCache.get(platform);
   if (hit && Date.now() - hit.at < 120 * 1000) return hit.data;
-  const r = await fetch('https://api.github.com/repos/ggl3322/MT-MUSIC/releases?per_page=20', {
+  const r = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=20`, {
     headers: { 'User-Agent': 'MT-Music-Update-Check', 'Accept': 'application/vnd.github+json' },
     signal: AbortSignal.timeout(6000),
   });
   if (!r.ok) throw new Error('github ' + r.status);
   const list = await r.json();
-  const prefix = platform === 'android' ? 'android-v' : platform === 'windows' ? 'windows-v' : platform === 'ios' ? 'ios-v' : '';
-  const ext = platform === 'android' ? '.apk' : platform === 'windows' ? '.exe' : platform === 'ios' ? '.ipa' : '';
   const pick = (Array.isArray(list) ? list : []).find(rel => {
-    const tag = rel.tag_name || '';
-    const hasAsset = !ext || (rel.assets || []).some(a => String(a.name || '').endsWith(ext));
-    if (!hasAsset) return false;
-    return prefix ? (tag.startsWith(prefix) || /^v\d/.test(tag)) : true;
+    const tag = String(rel.tag_name || '');
+    if (!tag.startsWith(prefix)) return false;
+    return (rel.assets || []).some(a => String(a.name || '').endsWith(ext));
   });
   const data = pick ? {
     tag: (pick.tag_name || '').replace(/^(android-|windows-|ios-)?v/, ''),
