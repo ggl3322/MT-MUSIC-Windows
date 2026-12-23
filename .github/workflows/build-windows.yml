@@ -61,5 +61,5 @@ jobs:
           $version = "${{ inputs.version }}"; if (-not $version) { $version = node -p "require('./package.json').version" }
           $exe = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
           Copy-Item $exe.FullName "MT-Music-$version-setup.exe"
-          gh release create "windows-v$version" "MT-Music-$version-setup.exe" --title "MT Music Windows v$version" --notes "MT Music v$version Windows exe + Android apk，固定签名可覆盖更新，App 内自动检查更新。"
+          gh release create "windows-v$version" "MT-Music-$version-setup.exe" --title "MT Music Windows v$version" --notes "MT Music v$version Windows exe，App 内自动检查更新。"
           if ($LASTEXITCODE -ne 0) { gh release upload "windows-v$version" "MT-Music-$version-setup.exe" --clobber }
