@@ -161,6 +161,11 @@ body.switching #app{transition:none}
 .mrow b{display:block;font-size:16.5px;font-weight:600;letter-spacing:-.15px}
 .mrow span{display:block;margin-top:3px;font-size:13px;color:var(--label2)}
 .mrow .arr{color:var(--label3);font-size:19px}
+/* 设置页「灵动岛」开关：玻璃轨道 + 白色圆钮，不使用独立颜色 */
+#islandRow .sw{position:relative;width:50px;height:30px;border-radius:99px;flex:none;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 2px rgba(0,0,0,.18);transition:background .22s var(--ease),border-color .22s var(--ease)}
+#islandRow .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .24s cubic-bezier(.32,1.18,.32,1),background .22s var(--ease)}
+#islandRow .sw.on{background:rgba(255,255,255,.88);border-color:rgba(255,255,255,.92)}
+#islandRow .sw.on::after{transform:translateX(20px);background:#1d1824}
 #qualityList{display:none;flex-direction:column;gap:8px;padding:4px 12px 10px}
 .qopt{padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.07);transition:background .18s var(--ease),transform .36s var(--spring)}
 .qopt:active{background:rgba(255,255,255,.16);transform:scale(.985)}
@@ -514,12 +519,13 @@ html.ios .dock::after,html.ios .tabs::after,html.ios .iconbtn::after,html.ios .s
       <div class="mrow"><div class="t"><b>网易云账号</b><span id="accountState">未登录，歌单无法同步</span></div></div>
       <div class="mrow" id="qualityRow"><div class="t"><b>播放音质</b><span id="qualityState">标准</span></div><div class="arr">›</div></div>
       <div id="qualityList" style="display:none"></div>
+      <div class="mrow" id="islandRow" style="display:none"><div class="t"><b>灵动岛</b><span>主窗口关闭到托盘时，在屏幕顶部悬浮显示播放控制</span></div><div class="sw" id="islandSw" role="switch" aria-checked="true" aria-label="灵动岛"></div></div>
       <div class="mrow" id="aboutRow"><div class="t"><b>关于</b><span>MT Music · By：hlll</span></div><div class="arr">›</div></div>
       <div id="aboutBox" style="display:none">
         MT Music<br>作者：hlll<br>自研音乐播放器，玻璃封面页，点封面看歌词。<br>
-        仓库：github.com/ggl3322/MT-MUSIC<br>版本：0.2.7
+        仓库：github.com/ggl3322/MT-MUSIC<br>版本：0.2.8
       </div>
-      <div class="mrow" id="updateRow"><div class="t"><b>检查更新</b><span id="updateState">当前版本 0.2.7</span></div><div class="arr">›</div></div>
+      <div class="mrow" id="updateRow"><div class="t"><b>检查更新</b><span id="updateState">当前版本 0.2.8</span></div><div class="arr">›</div></div>
       <div class="mrow" id="loginRow"><div class="t"><b id="loginBtnText">扫码登录</b><span>用网易云 App 扫一扫，同步我喜欢的音乐和歌单</span></div><div class="arr">›</div></div>
     </div>
     <div id="qrBox" style="display:none;text-align:center;margin-top:28px">
@@ -789,7 +795,7 @@ async function keepAlive(){
   }
 }
 keepAlive();
-const APP_VERSION = '0.2.7';
+const APP_VERSION = '0.2.8';
 // 应用内更新检查：各端只看各端新仓库（旧统一仓库 MT-MUSIC 与旧 v* 标签不再使用）
 const UPDATE_REPOS = { android: 'ggl3322/MT-MUSIC-Android', ios: 'ggl3322/MT-MUSIC-iOS', windows: 'ggl3322/MT-MUSIC-Windows' };
 // 下载线路：国内加速优先；GitHub 原站放最后。下载交给系统浏览器，App 内不再跳 GitHub 错误页
@@ -2750,7 +2756,34 @@ $('loginRow').onclick = async () => {
 // ===== Windows 灵动岛迷你模式：主窗口持有播放，把状态同步给岛窗口；接收岛上的上一首/播放/下一首命令 =====
 const IS_TAURI = location.protocol === 'tauri:' || location.hostname === 'tauri.localhost';
 const HAS_ISLAND = IS_TAURI && PLATFORM === 'windows';
+// 设置页「灵动岛」开关：默认开启，localStorage 持久保存；关闭后任何状态都不显示岛
+const ISLAND_PREF_KEY = 'mt-island';
+let islandEnabled = true;
+try { islandEnabled = localStorage.getItem(ISLAND_PREF_KEY) !== '0'; } catch {}
 let islandLyrics = [], islandLyricFor = 0, islandLastPush = 0, islandSeq = 0;
+function paintIslandSwitch(){
+  const sw = $('islandSw');
+  if(sw){ sw.classList.toggle('on', islandEnabled); sw.setAttribute('aria-checked', islandEnabled ? 'true' : 'false'); }
+}
+function setIslandEnabled(v, notify){
+  islandEnabled = !!v;
+  try { localStorage.setItem(ISLAND_PREF_KEY, islandEnabled ? '1' : '0'); } catch {}
+  paintIslandSwitch();
+  if(HAS_ISLAND){
+    try { window.__TAURI_INTERNALS__.invoke('island_set_enabled', { enabled: islandEnabled }).catch(()=>{}); } catch {}
+    if(islandEnabled){ ensureIslandLyric(current); pushIsland(true); }
+  }
+  if(notify) toast(islandEnabled ? '灵动岛已开启' : '灵动岛已关闭');
+}
+function initIslandSetting(){
+  if(!HAS_ISLAND) return;
+  $('islandRow').style.display = '';
+  paintIslandSwitch();
+  $('islandRow').onclick = () => setIslandEnabled(!islandEnabled, true);
+  // 启动时把持久化的开关状态同步给主端（主端据此决定关闭主窗口时是否显示岛）
+  try { window.__TAURI_INTERNALS__.invoke('island_set_enabled', { enabled: islandEnabled }).catch(()=>{}); } catch {}
+  if(islandEnabled && current){ ensureIslandLyric(current); pushIsland(true); }
+}
 function parseIslandLyric(raw){
   const out = [];
   for(const line of String(raw || '').split('\n')){
@@ -2760,7 +2793,7 @@ function parseIslandLyric(raw){
   return out;
 }
 function ensureIslandLyric(song){
-  if(!HAS_ISLAND || !song?.id) return;
+  if(!HAS_ISLAND || !islandEnabled || !song?.id) return;
   const id = song.id;
   if(islandLyricFor === id) return;
   islandLyricFor = id; islandLyrics = [];
@@ -2775,7 +2808,7 @@ function ensureIslandLyric(song){
   });
 }
 function pushIsland(force){
-  if(!HAS_ISLAND) return;
+  if(!HAS_ISLAND || !islandEnabled) return;
   const now = performance.now();
   if(!force && now - islandLastPush < 120) return;
   islandLastPush = now;
@@ -2805,7 +2838,7 @@ function pushIsland(force){
   try { window.__TAURI_INTERNALS__.invoke('island_update', { payload: JSON.stringify(payload) }).catch(()=>{}); } catch {}
 }
 function islandOnSong(song){
-  if(!HAS_ISLAND) return;
+  if(!HAS_ISLAND || !islandEnabled) return;
   ensureIslandLyric(song);
   pushIsland(true);
 }
@@ -2815,9 +2848,10 @@ window.__onIslandCmd = cmd => {
   else if(cmd === 'next') step(1, { haptic:false });
 };
 if(HAS_ISLAND){
-  // 播放中定时推送兜底（主窗口最小化到托盘也继续），切歌/播放暂停/拖动进度由事件即时推
-  setInterval(() => { if(!audio.paused && audio.src) pushIsland(); }, 500);
+  // 播放中定时推送兜底（主窗口关闭到托盘也继续），切歌/播放暂停/拖动进度由事件即时推
+  setInterval(() => { if(islandEnabled && !audio.paused && audio.src) pushIsland(); }, 500);
 }
+initIslandSetting();
 
 // 打开时停在上次退出那首歌
 (async () => {

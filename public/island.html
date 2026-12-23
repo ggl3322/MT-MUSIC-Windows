@@ -59,9 +59,14 @@ html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-fam
 #island.playing .ibtn .ic-pause{opacity:1;transform:none}
 .prog{position:relative;height:3px;border-radius:99px;background:rgba(255,255,255,.22);margin-top:11px;overflow:hidden;flex:none}
 .prog i{position:absolute;inset:0;border-radius:99px;background:rgba(255,255,255,.92);transform-origin:left center;transform:scaleX(0);will-change:transform}
-.lyric{flex:1;display:flex;align-items:center;margin-top:8px;font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;color:rgba(255,255,255,.94);letter-spacing:.2px}
+.lyric{flex:1;display:flex;align-items:center;margin-top:8px;margin-right:36px;font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;color:rgba(255,255,255,.94);letter-spacing:.2px}
 .lyric .lc{opacity:.28;transition:opacity .16s linear}
 .lyric .lc.lit{opacity:1}
+/* 展开态右下角关闭键：小尺寸玻璃圆钮 + × 线性图标（与更新横幅关闭键同款），仅本次关闭显示 */
+#closeBtn{position:absolute;right:10px;bottom:9px;z-index:4;width:26px;height:26px;padding:0;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.22)}
+#closeBtn:hover{background:rgba(255,255,255,.24);border-color:rgba(255,255,255,.38)}
+#closeBtn:active{transform:scale(.86)}
+#closeBtn svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round}
 </style>
 </head>
 <body>
@@ -85,6 +90,7 @@ html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-fam
     </div>
     <div class="prog"><i id="progFill"></i></div>
     <div class="lyric" id="lyricLine"></div>
+    <button class="ibtn" id="closeBtn" aria-label="关闭灵动岛" title="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
 </div>
 <script>
@@ -254,6 +260,17 @@ html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-fam
   $('prevBtn').addEventListener('click', e => { e.stopPropagation(); invoke('island_cmd', { cmd: 'prev' }).catch(()=>{}); });
   $('nextBtn').addEventListener('click', e => { e.stopPropagation(); invoke('island_cmd', { cmd: 'next' }).catch(()=>{}); });
   $('playBtn').addEventListener('click', e => { e.stopPropagation(); invoke('island_cmd', { cmd: 'toggle' }).catch(()=>{}); });
+  // 关闭键：本次不再显示（不关设置开关）；下次主窗口关闭到托盘时由主端重新显示
+  $('closeBtn').addEventListener('click', e => { e.stopPropagation(); invoke('island_close').catch(()=>{}); });
+
+  // 主端隐藏灵动岛前调用：收起并清掉悬停/自动展开/拖动状态，下次显示回到收起态
+  window.__islandReset = () => {
+    hover = false; clearTimeout(autoTimer);
+    expanded = false; islandEl.classList.remove('expanded', 'dragging');
+    dragDown = false; pid = null; dragMoved = false;
+    if(dragRaf){ cancelAnimationFrame(dragRaf); dragRaf = 0; }
+    pendX = pendY = 0;
+  };
 })();
 </script>
 </body>

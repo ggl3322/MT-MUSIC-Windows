@@ -11,17 +11,101 @@ const ISLAND_EW: f64 = 380.0;
 const ISLAND_EH: f64 = 168.0;
 const ISLAND_DX: f64 = 40.0;
 
-#[derive(Default)]
 struct IslandState {
     payload: Mutex<String>,
     expanded: Mutex<bool>,
+    // 设置页「灵动岛」开关（默认开启，前端 localStorage 持久化后启动时同步过来）
+    enabled: Mutex<bool>,
+    // 主窗口是否处于「点 X 关闭收进托盘 / 被隐藏」状态（最小化不算）
+    tray_hidden: Mutex<bool>,
+    // 本次显示是否已被岛上的关闭键关掉（下次主窗口关闭时重置）
+    dismissed: Mutex<bool>,
+}
+
+impl Default for IslandState {
+    fn default() -> Self {
+        Self {
+            payload: Mutex::new(String::new()),
+            expanded: Mutex::new(false),
+            enabled: Mutex::new(true),
+            tray_hidden: Mutex::new(false),
+            dismissed: Mutex::new(false),
+        }
+    }
+}
+
+fn flag(m: &Mutex<bool>) -> bool {
+    m.lock().map(|g| *g).unwrap_or(false)
+}
+
+fn set_flag(m: &Mutex<bool>, v: bool) {
+    if let Ok(mut g) = m.lock() {
+        *g = v;
+    }
+}
+
+// 显示条件：设置开关开启 && 主窗口是关闭到托盘（隐藏）状态 && 本次未被关闭键关掉
+fn island_wanted(st: &IslandState) -> bool {
+    flag(&st.enabled) && flag(&st.tray_hidden) && !flag(&st.dismissed)
 }
 
 fn show_main(app: &AppHandle) {
+    // 恢复主窗口：灵动岛立即隐藏，重置本次关闭标记
+    let st = app.state::<IslandState>();
+    set_flag(&st.tray_hidden, false);
+    set_flag(&st.dismissed, false);
+    hide_island(app, &st);
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
+    }
+}
+
+fn hide_island(app: &AppHandle, st: &IslandState) {
+    let win = match app.get_webview_window("island") {
+        Some(w) => w,
+        None => return,
+    };
+    let was_expanded = flag(&st.expanded);
+    set_flag(&st.expanded, false);
+    let _ = win.hide();
+    if was_expanded {
+        // 隐藏前展开着：恢复成收起态尺寸与锚点位置，下次显示从收起态开始
+        let scale = win.scale_factor().unwrap_or(1.0);
+        if let Ok(pos) = win.outer_position() {
+            let _ = win.set_size(LogicalSize::new(ISLAND_W, ISLAND_H));
+            let nx = pos.x + (ISLAND_DX * scale).round() as i32;
+            let _ = win.set_position(PhysicalPosition::new(nx, pos.y));
+        }
+    }
+    let _ = win.eval("window.__islandReset && window.__islandReset()");
+}
+
+fn show_island(app: &AppHandle, st: &IslandState) {
+    if !island_wanted(st) {
+        hide_island(app, st);
+        return;
+    }
+    let win = match app.get_webview_window("island") {
+        Some(w) => w,
+        None => return,
+    };
+    set_flag(&st.expanded, false);
+    let anchor = load_anchor(app)
+        .map(|(x, y)| clamp_anchor(app, x, y))
+        .unwrap_or_else(|| default_anchor(app));
+    let _ = win.set_size(LogicalSize::new(ISLAND_W, ISLAND_H));
+    let _ = win.set_position(PhysicalPosition::new(anchor.0, anchor.1));
+    let _ = win.show();
+    let _ = win.eval("window.__islandReset && window.__islandReset()");
+}
+
+fn sync_island(app: &AppHandle, st: &IslandState) {
+    if island_wanted(st) {
+        show_island(app, st);
+    } else {
+        hide_island(app, st);
     }
 }
 
@@ -102,6 +186,20 @@ fn island_get(state: State<'_, IslandState>) -> String {
     state.payload.lock().map(|p| p.clone()).unwrap_or_default()
 }
 
+// ---- 设置页「灵动岛」开关：关闭后任何状态都不显示；重新打开后按「仅关闭到托盘时显示」逻辑 ----
+#[tauri::command]
+fn island_set_enabled(app: AppHandle, state: State<'_, IslandState>, enabled: bool) {
+    set_flag(&state.enabled, enabled);
+    sync_island(&app, &state);
+}
+
+// ---- 展开态关闭键：仅关闭本次显示（不改设置开关），下次主窗口关闭到托盘时再出现 ----
+#[tauri::command]
+fn island_close(app: AppHandle, state: State<'_, IslandState>) {
+    set_flag(&state.dismissed, true);
+    hide_island(&app, &state);
+}
+
 // ---- 岛窗口 → 主窗口：上一首 / 播放暂停 / 下一首 / 双击恢复主窗口 ----
 #[tauri::command]
 fn island_cmd(app: AppHandle, cmd: String) {
@@ -120,6 +218,9 @@ fn island_cmd(app: AppHandle, cmd: String) {
 // ---- 岛窗口悬停展开 / 离开收起：换窗口尺寸时保持水平居中（记住的锚点始终是收起态左上角） ----
 #[tauri::command]
 fn island_set_expanded(app: AppHandle, state: State<'_, IslandState>, expanded: bool) {
+    if !island_wanted(&state) {
+        return;
+    }
     let mut cur = match state.expanded.lock() {
         Ok(g) => g,
         Err(_) => return,
@@ -169,7 +270,7 @@ fn island_drag_end(app: AppHandle, state: State<'_, IslandState>) {
         Some(w) => w,
         None => return,
     };
-    let expanded = state.expanded.lock().map(|g| *g).unwrap_or(false);
+    let expanded = flag(&state.expanded);
     if let Some((x, y)) = current_anchor(&win, expanded) {
         save_anchor(&app, x, y);
     }
@@ -182,6 +283,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             island_update,
             island_get,
+            island_set_enabled,
+            island_close,
             island_set_expanded,
             island_drag,
             island_drag_end,
@@ -192,6 +295,7 @@ pub fn run() {
             let handle = app.handle().clone();
 
             // 灵动岛迷你窗口：透明、无边框、置顶悬浮、不占任务栏、不抢焦点
+            // 启动时保持隐藏：只有主窗口被关闭收进托盘（隐藏）时才显示
             let anchor = load_anchor(&handle)
                 .map(|(x, y)| clamp_anchor(&handle, x, y))
                 .unwrap_or_else(|| default_anchor(&handle));
@@ -208,9 +312,8 @@ pub fn run() {
                 .visible(false)
                 .build()?;
             let _ = island.set_position(PhysicalPosition::new(anchor.0, anchor.1));
-            let _ = island.show();
 
-            // 系统托盘：恢复主窗口 / 退出（关主窗口时最小化到这里，岛继续播放）
+            // 系统托盘：恢复主窗口 / 退出（关主窗口时收进这里，岛在关闭状态下才显示）
             let show_item = MenuItem::with_id(app, "show-main", "显示主窗口", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "退出 MT Music", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
@@ -240,11 +343,18 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // 关闭主窗口 = 最小化到系统托盘，音乐继续播、灵动岛继续显示；真正退出走托盘「退出」
+            // 关闭主窗口 = 收进系统托盘（隐藏），音乐继续播；只有这一种状态显示灵动岛
+            // 主窗口可见 / 最小化都不显示；恢复主窗口走 show_main 立即隐藏岛
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
                     api.prevent_close();
                     let _ = window.hide();
+                    let app = window.app_handle().clone();
+                    let st = app.state::<IslandState>();
+                    set_flag(&st.tray_hidden, true);
+                    set_flag(&st.dismissed, false);
+                    set_flag(&st.expanded, false);
+                    sync_island(&app, &st);
                 }
             }
         })
