@@ -7,10 +7,10 @@
 一台从零自研的玻璃音乐播放器
 
 [![在线体验](https://img.shields.io/badge/在线体验-mtzoey.xyz-d33a4e?style=flat-square)](https://mtzoey.xyz)
-[![最新版本](https://img.shields.io/github/v/release/ggl3322/MT-MUSIC?style=flat-square&color=555)](https://github.com/ggl3322/MT-MUSIC/releases/latest)
-[![下载](https://img.shields.io/github/downloads/ggl3322/MT-MUSIC/total?style=flat-square&color=555)](https://github.com/ggl3322/MT-MUSIC/releases)
-[![Windows](https://img.shields.io/badge/Windows-1.2_MB-0078d4?style=flat-square)](https://github.com/ggl3322/MT-MUSIC/releases/latest)
-[![Android](https://img.shields.io/badge/Android-5.5_MB-3ddc84?style=flat-square)](https://github.com/ggl3322/MT-MUSIC/releases/latest)
+[![最新版本](https://img.shields.io/github/v/release/ggl3322/MT-MUSIC-Windows?style=flat-square&color=555)](https://github.com/ggl3322/MT-MUSIC-Windows/releases/latest)
+[![下载](https://img.shields.io/github/downloads/ggl3322/MT-MUSIC-Windows/total?style=flat-square&color=555)](https://github.com/ggl3322/MT-MUSIC-Windows/releases)
+[![Windows](https://img.shields.io/badge/Windows-1.5_MB-0078d4?style=flat-square)](https://github.com/ggl3322/MT-MUSIC-Windows/releases/latest)
+[![Android](https://img.shields.io/badge/Android-6_MB-3ddc84?style=flat-square)](https://github.com/ggl3322/MT-MUSIC-Windows/releases/latest)
 
 </div>
 
@@ -20,7 +20,7 @@ MT Music 不依赖任何现成播放器项目：界面、播放队列、歌词�
 
 ## 为什么是 MT Music
 
-- **极小**：Windows 版安装包约 1.2 MB，Android 版约 5.5 MB，Tauri 原生壳，不是 Electron 套娃
+- **极小**：Windows 版安装包约 1.5 MB，Android 版约 6 MB，Tauri 原生壳，不是 Electron 套娃
 - **极简**：首页即播放页，底部只有「首页 / 我的」，菜单只有三行
 - **玻璃**：全界面毛玻璃，背景随当前封面模糊变色，控件无独立颜色，色彩只来自封面
 - **手势**：按住播放键右滑到与下一首重合，加入我喜欢的音乐；左滑切换循环 / 随机 / 心动模式，像转动 iPod 的滚轮一样顺手
@@ -29,16 +29,18 @@ MT Music 不依赖任何现成播放器项目：界面、播放队列、歌词�
 
 ## 下载
 
-当前版本 v0.1.8，Windows 与 Android 双端发布：
+三端独立仓库、独立发版，版本号各自走：
 
-- **Windows 版（exe）**：到 [Releases](https://github.com/ggl3322/MT-MUSIC/releases/latest)
-  下载 `MT-Music-0.1.8-setup.exe` 运行安装。未做代码签名，首次运行 Windows
+- **Windows 版（exe）**：到 [MT-MUSIC-Windows Releases](https://github.com/ggl3322/MT-MUSIC-Windows/releases/latest)
+  下载 setup.exe 运行安装。未做代码签名，首次运行 Windows
   可能弹出 SmartScreen 提示，点「更多信息 → 仍要运行」即可。
-- **Android 版（apk）**：到 [Releases](https://github.com/ggl3322/MT-MUSIC/releases/latest)
-  下载 `MT-Music-0.1.8.apk` 直接安装。固定签名可覆盖更新；系统提示未知来源时允许安装即可。
-- **网页版**：https://mtzoey.xyz ，手机电脑浏览器直接用，可加到主屏幕。
+- **Android 版（apk）**：到 [MT-MUSIC-Android Releases](https://github.com/ggl3322/MT-MUSIC-Android/releases/latest)
+  下载 apk 直接安装。固定签名可覆盖更新；系统提示未知来源时允许安装即可。
+- **iOS 版（未签名 ipa）**：到 [MT-MUSIC-iOS Releases](https://github.com/ggl3322/MT-MUSIC-iOS/releases/latest)
+  下载 ipa，用自签工具安装。
+- **网页版**：https://mtzoey.xyz ，是 Windows 版的简略版，跟 exe 同版本，手机电脑浏览器直接用，可加到主屏幕。
 
-两个安装包都由 GitHub Actions 自动构建发布，代码更新后自动重新打包。
+安装包都由各仓库的 GitHub Actions 自动构建发布。
 
 ## 功能一览
 
@@ -62,7 +64,7 @@ node server/index.js
 - 前端：单文件原生 JS（`public/index.html`），无框架
 - 接口层：自研网易云 eapi / weapi 协议实现（`lib/netease.js`），不引入第三方播放器或接口项目代码
 - 服务端：Vercel serverless（`api/`）与本地 Node 服务器（`server/`）双实现
-- 客户端：Tauri v2，Windows 与 Android 共用一套代码
+- 客户端：Tauri v2，Windows / Android / iOS 各自独立仓库；网页版由 Windows 仓库经 Vercel 部署
 
 ## 说明
 
