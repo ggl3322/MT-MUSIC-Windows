@@ -19,6 +19,10 @@
         {
           "key": "Access-Control-Allow-Headers",
           "value": "Content-Type, x-netease-cookie"
+        },
+        {
+          "key": "Access-Control-Max-Age",
+          "value": "7200"
         }
       ]
     },

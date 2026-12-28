@@ -85,8 +85,8 @@ function refreshHot() {
 // 热搜榜实时同步：force 时等最新；普通请求 15s 内复用，过 60s 先回旧榜并后台刷新
 async function hotWithCovers(force) {
   const age = Date.now() - hotCache.at;
+  if (force) return refreshHot(); // force 必须等最新，不能被下面的短缓存短路
   if (hotCache.data && age < 15 * 1000) return hotCache.data;
-  if (force) return refreshHot();
   if (hotCache.data && age < 60 * 1000) return hotCache.data;
   if (hotCache.data && age < 10 * 60 * 1000) { refreshHot().catch(() => {}); return hotCache.data; }
   return refreshHot();

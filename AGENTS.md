@@ -8,23 +8,23 @@
 
 | 本地文件夹 | 对应仓库 | 管什么 |
 | --- | --- | --- |
-| `J:\MT-MUSIC-Android` | `ggl3322/MT-MUSIC-Android` | Android apk |
-| `J:\MT-MUSIC-iOS` | `ggl3322/MT-MUSIC-iOS` | iOS 未签名 ipa |
-| `J:\MT-MUSIC-Windows` | `ggl3322/MT-MUSIC-Windows` | Windows exe + 网页版 mtzoey.xyz（Vercel 从本仓部署） |
+| `J:\MTMUSIC\MT-MUSIC-Android` | `ggl3322/MT-MUSIC-Android` | Android apk |
+| `J:\MTMUSIC\MT-MUSIC-iOS` | `ggl3322/MT-MUSIC-iOS` | iOS 未签名 ipa |
+| `J:\MTMUSIC\MT-MUSIC-Windows` | `ggl3322/MT-MUSIC-Windows` | Windows exe + 网页版 mtzoey.xyz（Vercel 从本仓部署） |
 
 ### 改哪端，进哪个文件夹
 
-- 改网页版 → 进 `J:\MT-MUSIC-Windows`，核对并推 `ggl3322/MT-MUSIC-Windows`（网页与 exe 同一份 public/index.html；桌面专属功能用 Tauri/平台门控在网页隐藏，不要给网页单独维护分支）。
-- 改 Android → 进 `J:\MT-MUSIC-Android`，核对并推 `ggl3322/MT-MUSIC-Android`。
-- 改 iOS → 进 `J:\MT-MUSIC-iOS`，核对并推 `ggl3322/MT-MUSIC-iOS`。
-- 改 Windows → 进 `J:\MT-MUSIC-Windows`，核对并推 `ggl3322/MT-MUSIC-Windows`。
+- 改网页版 → 进 `J:\MTMUSIC\MT-MUSIC-Windows`，核对并推 `ggl3322/MT-MUSIC-Windows`（网页与 exe 同一份 public/index.html；桌面专属功能用 Tauri/平台门控在网页隐藏，不要给网页单独维护分支）。
+- 改 Android → 进 `J:\MTMUSIC\MT-MUSIC-Android`，核对并推 `ggl3322/MT-MUSIC-Android`。
+- 改 iOS → 进 `J:\MTMUSIC\MT-MUSIC-iOS`，核对并推 `ggl3322/MT-MUSIC-iOS`。
+- 改 Windows → 进 `J:\MTMUSIC\MT-MUSIC-Windows`，核对并推 `ggl3322/MT-MUSIC-Windows`。
 - 各端代码相似但各自独立：哪端要生效就进哪个文件夹改、验证、提交、推送；三端都要改就分别进三个文件夹各自改各自推，**不要三个端文件夹互相覆盖**。
 - 每个端文件夹的 `.github/workflows/` 只保留自己仓库的平台工作流；不要把别平台的工作流带进本仓库。
-- 签名文件 `.signing/` 只放在 `J:\MT-MUSIC-Android`，iOS、Windows 文件夹不放。`.signing/` 里的密码文件内容不许读、不许打印、不许写进日志、汇报和聊天；`.signing/` 已在 `.gitignore`，不得提交。
+- 签名文件 `.signing/` 只放在 `J:\MTMUSIC\MT-MUSIC-Android`，iOS、Windows 文件夹不放。`.signing/` 里的密码文件内容不许读、不许打印、不许写进日志、汇报和聊天；`.signing/` 已在 `.gitignore`，不得提交。
 
 ## 固定流程（不要改顺序）
 
-1. 进入与目标端对应的文件夹改代码（本地验证网页版：在 `J:\MT-MUSIC-Windows` 跑 `http://localhost:3210`，Node 在 `J:\NodeJS`）。
+1. 进入与目标端对应的文件夹改代码（本地验证网页版：在 `J:\MTMUSIC\MT-MUSIC-Windows` 跑 `http://localhost:3210`，Node 在 `J:\NodeJS`）。
 2. 本地验证通过后再推送。
 3. **推送前必跑** `node scripts/sync-check.cjs`：只核对当前文件夹和它对应的仓库，逐文件列出差异清单，确认要推的内容没有遗漏、没有冲突。
 4. 提交并推到该仓库 `main` 分支；**推送后立刻再跑一次** `node scripts/sync-check.cjs`，退出码必须是 0（完全一致）才算同步完成。检查不通过不许声称已同步/已发布，先补推或向作者报告；发现本地与仓库不一致时先报告，不许擅自覆盖任何一边的改动。

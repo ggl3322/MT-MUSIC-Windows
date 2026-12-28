@@ -82,12 +82,32 @@ fn hide_island(app: &AppHandle, st: &IslandState) {
     let _ = win.eval("window.__islandReset && window.__islandReset()");
 }
 
+// 懒创建灵动岛窗口：启动时不建第二个 WebView2，首次需要显示（主窗口收进托盘）时才创建，省启动内存与初始化开销
+fn ensure_island(app: &AppHandle) -> Option<tauri::WebviewWindow> {
+    if let Some(w) = app.get_webview_window("island") {
+        return Some(w);
+    }
+    WebviewWindowBuilder::new(app, "island", WebviewUrl::App("island.html".into()))
+        .title("MT Music Island")
+        .inner_size(ISLAND_W, ISLAND_H)
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .shadow(false)
+        .focused(false)
+        .visible(false)
+        .build()
+        .ok()
+}
+
 fn show_island(app: &AppHandle, st: &IslandState) {
     if !island_wanted(st) {
         hide_island(app, st);
         return;
     }
-    let win = match app.get_webview_window("island") {
+    let win = match ensure_island(app) {
         Some(w) => w,
         None => return,
     };
@@ -292,26 +312,10 @@ pub fn run() {
         ])
         .setup(|app| {
             app.manage(IslandState::default());
-            let handle = app.handle().clone();
 
-            // 灵动岛迷你窗口：透明、无边框、置顶悬浮、不占任务栏、不抢焦点
-            // 启动时保持隐藏：只有主窗口被关闭收进托盘（隐藏）时才显示
-            let anchor = load_anchor(&handle)
-                .map(|(x, y)| clamp_anchor(&handle, x, y))
-                .unwrap_or_else(|| default_anchor(&handle));
-            let island = WebviewWindowBuilder::new(app, "island", WebviewUrl::App("island.html".into()))
-                .title("MT Music Island")
-                .inner_size(ISLAND_W, ISLAND_H)
-                .decorations(false)
-                .transparent(true)
-                .always_on_top(true)
-                .skip_taskbar(true)
-                .resizable(false)
-                .shadow(false)
-                .focused(false)
-                .visible(false)
-                .build()?;
-            let _ = island.set_position(PhysicalPosition::new(anchor.0, anchor.1));
+            // 灵动岛迷你窗口改为懒创建（ensure_island）：启动时不建第二个 WebView2，
+            // 只有主窗口被关闭收进托盘（隐藏）首次需要显示时才创建，省启动内存与初始化开销。
+            // 显示条件铁律不变：island_wanted = 设置开启 && 关到托盘 && 本次未被关闭键关掉。
 
             // 系统托盘：恢复主窗口 / 退出（关主窗口时收进这里，岛在关闭状态下才显示）
             let show_item = MenuItem::with_id(app, "show-main", "显示主窗口", true, None::<&str>)?;

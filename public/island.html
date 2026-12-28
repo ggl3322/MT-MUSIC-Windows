@@ -159,11 +159,12 @@ html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-fam
     }
     const lt = st.lyric || '';
     if(lt !== lyricText){ lyricText = lt; buildLyric(lt); }
+    kickFrame();
   }
 
   let polling = false;
   async function poll(){
-    if(polling) return;
+    if(polling || document.visibilityState === 'hidden') return; // 隐藏时不轮询，省 IPC
     polling = true;
     try{
       const raw = await invoke('island_get');
@@ -175,30 +176,42 @@ html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-fam
     }catch{}
     polling = false;
   }
-  setInterval(poll, 100);
-  poll();
+  setInterval(poll, 300); // 100→300ms：进度/歌词由 recvPerf 插值，视觉无差，IPC 降约 3.3×
 
-  function frame(){
-    if(state){
-      const dur = state.dur || 0;
-      let pos = state.pos || 0;
-      if(state.playing) pos += (performance.now() - recvPerf) / 1000;
-      if(dur > 0) pos = Math.max(0, Math.min(dur, pos));
-      const p = dur > 0 ? Math.min(1, pos / dur) : 0;
-      $('progFill').style.transform = 'scaleX(' + p.toFixed(4) + ')';
-      if(lyricChars.length){
-        const lstart = state.lstart || 0, lend = state.lend || (lstart + 6);
-        const lp = Math.max(0, Math.min(1, (pos - lstart) / Math.max(.2, lend - lstart)));
-        const n = lp >= 1 ? lyricChars.length : Math.floor(lp * lyricChars.length);
-        if(n !== litN){
-          for(let i = 0; i < lyricChars.length; i++) lyricChars[i].classList.toggle('lit', i < n);
-          litN = n;
-        }
+  // 逐帧渲染仅在「播放中且窗口可见」时跑；暂停/隐藏停 rAF，状态变化或重新可见时补一帧并按需重启
+  let rafId = 0;
+  function renderFrame(){
+    if(!state) return;
+    const dur = state.dur || 0;
+    let pos = state.pos || 0;
+    if(state.playing) pos += (performance.now() - recvPerf) / 1000;
+    if(dur > 0) pos = Math.max(0, Math.min(dur, pos));
+    const p = dur > 0 ? Math.min(1, pos / dur) : 0;
+    $('progFill').style.transform = 'scaleX(' + p.toFixed(4) + ')';
+    if(lyricChars.length){
+      const lstart = state.lstart || 0, lend = state.lend || (lstart + 6);
+      const lp = Math.max(0, Math.min(1, (pos - lstart) / Math.max(.2, lend - lstart)));
+      const n = lp >= 1 ? lyricChars.length : Math.floor(lp * lyricChars.length);
+      if(n !== litN){
+        for(let i = 0; i < lyricChars.length; i++) lyricChars[i].classList.toggle('lit', i < n);
+        litN = n;
       }
     }
-    requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
+  function frame(){
+    rafId = 0;
+    renderFrame();
+    if(state && state.playing && document.visibilityState === 'visible') rafId = requestAnimationFrame(frame);
+  }
+  function kickFrame(){
+    renderFrame(); // 立即补一帧：暂停态也更新到正确静态位置
+    if(!rafId && state && state.playing && document.visibilityState === 'visible') rafId = requestAnimationFrame(frame);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'visible'){ poll(); kickFrame(); }
+    else if(rafId){ cancelAnimationFrame(rafId); rafId = 0; }
+  });
+  poll();
 
   // 悬停展开 / 离开收起
   islandEl.addEventListener('pointerenter', () => {
@@ -269,6 +282,7 @@ html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-fam
     expanded = false; islandEl.classList.remove('expanded', 'dragging');
     dragDown = false; pid = null; dragMoved = false;
     if(dragRaf){ cancelAnimationFrame(dragRaf); dragRaf = 0; }
+    if(rafId){ cancelAnimationFrame(rafId); rafId = 0; } // 隐藏时停逐帧渲染
     pendX = pendY = 0;
   };
 })();

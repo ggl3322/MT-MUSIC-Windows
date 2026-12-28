@@ -13,8 +13,8 @@ export default async (req, res) => {
   const force = /[?&]refresh=1/.test(req.url || '');
   const age = Date.now() - cache.at;
   let hot;
-  if (cache.data && (age < 15_000 || (!force && age < 30_000))) hot = cache.data;
-  else if (force) hot = await refresh();
+  if (force) hot = await refresh();
+  else if (cache.data && age < 30_000) hot = cache.data;
   else if (cache.data && age < 10 * 60_000) { refresh().catch(() => {}); hot = cache.data; }
   else hot = await refresh();
   res.setHeader('Cache-Control', force ? 'no-store' : 's-maxage=30, stale-while-revalidate=120');

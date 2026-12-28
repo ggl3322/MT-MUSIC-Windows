@@ -39,6 +39,8 @@ export default async (req, res) => {
     if (type === 'playlist') return res.json(await searchPlaylists(q, limit, offset));
     return res.json(await searchSongsPage(q, limit, offset));
   } catch (e) {
+    // 失败响应不交给 CDN 缓存：否则一次上游抖动会把空结果锁 60s，用户重试也拿不到新数据
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ songs: [], artists: [], albums: [], playlists: [], total: 0, error: String(e?.message || e) });
   }
 };

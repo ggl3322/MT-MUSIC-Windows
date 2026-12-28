@@ -98,7 +98,8 @@ body.switching #app{transition:none}
 .mini span{display:block;margin-top:3px;font-size:13.5px;color:var(--label2)}
 #lyrics{margin-top:26px;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:17px;padding:12px 0 40px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;contain:layout style paint}
 #lyrics::-webkit-scrollbar{display:none}
-#lyrics p{font-size:17px;line-height:1.5;color:#fff;opacity:.33;transform:scale(.925);font-weight:500;transition:color .3s var(--ease),opacity .55s var(--ease),transform .64s var(--spring-soft);transform-origin:left center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;will-change:transform,opacity}
+#lyrics p{font-size:17px;line-height:1.5;color:#fff;opacity:.33;transform:scale(.925);font-weight:500;transition:color .3s var(--ease),opacity .55s var(--ease),transform .64s var(--spring-soft);transform-origin:left center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#lyrics p.wc{will-change:transform,opacity}
 #lyrics p.on{color:var(--label);font-weight:700}
 /* 当前句逐字点亮：每个字独立透明度，唱到哪亮到哪 */
 #lyrics p .lc{opacity:.26;transition:opacity .2s linear}
@@ -612,9 +613,9 @@ html.ios .dock::after,html.ios .tabs::after,html.ios .iconbtn::after,html.ios .s
       <div class="mrow" id="aboutRow"><div class="t"><b>关于</b><span>MT Music · By：hlll</span></div><div class="arr">›</div></div>
       <div id="aboutBox" style="display:none">
         MT Music<br>作者：hlll<br>自研音乐播放器，玻璃封面页，点封面看歌词。<br>
-        仓库：github.com/ggl3322/MT-MUSIC-Windows<br>版本：0.2.8
+        仓库：github.com/ggl3322/MT-MUSIC-Windows<br>版本：0.3.0
       </div>
-      <div class="mrow" id="updateRow"><div class="t"><b>检查更新</b><span id="updateState">当前版本 0.2.8</span></div><div class="arr">›</div></div>
+      <div class="mrow" id="updateRow"><div class="t"><b>检查更新</b><span id="updateState">当前版本 0.3.0</span></div><div class="arr">›</div></div>
       <div class="mrow" id="loginRow"><div class="t"><b id="loginBtnText">扫码登录</b><span>用网易云 App 扫一扫，同步我喜欢的音乐和歌单</span></div><div class="arr">›</div></div>
     </div>
     <div id="qrBox" style="display:none;text-align:center;margin-top:28px">
@@ -885,7 +886,7 @@ async function keepAlive(){
   }
 }
 keepAlive();
-const APP_VERSION = '0.2.8';
+const APP_VERSION = '0.3.0';
 // 应用内更新检查：各端只看各端新仓库（旧统一仓库 MT-MUSIC 与旧 v* 标签不再使用）
 const UPDATE_REPOS = { android: 'ggl3322/MT-MUSIC-Android', ios: 'ggl3322/MT-MUSIC-iOS', windows: 'ggl3322/MT-MUSIC-Windows' };
 // 下载线路：国内加速优先；GitHub 原站放最后。下载交给系统浏览器，App 内不再跳 GitHub 错误页
@@ -1268,7 +1269,7 @@ function setSongUI(song){
     if(!mediaBound){
       mediaBound = true;
       try {
-        navigator.mediaSession.setActionHandler('play', () => audio.play());
+        navigator.mediaSession.setActionHandler('play', () => playOrRetry());
         navigator.mediaSession.setActionHandler('pause', () => audio.pause());
         navigator.mediaSession.setActionHandler('nexttrack', () => step(1));
         navigator.mediaSession.setActionHandler('previoustrack', () => step(-1));
@@ -1311,6 +1312,36 @@ function scheduleSaveQueue(){
     if('requestIdleCallback' in window) requestIdleCallback(run, {timeout: 1000}); else run();
   }, 400);
 }
+// 播放失败/出错终态统一收停（Web 版）：暂停 audio、清 loading/playing 类并同步 mediaSession 与灵动岛，确保终态 paused=true 且单击一次可重试
+function settlePlaybackFailure(){
+  try { audio.pause(); } catch(e){}
+  $('playBtn').classList.remove('loading', 'playing');
+  try { if(navigator.mediaSession) navigator.mediaSession.playbackState = 'paused'; } catch {}
+  stopLyricLoop();
+  pushIsland(true);
+}
+// #playBtn 与媒体会话 play 共用入口：真实 MediaError 终态下 <audio> 仍保留坏 src，直接 audio.play() 会被拒绝且不重取地址，
+// 必须先删该曲当前音质 URL 缓存并重走 playSong（清源 + 重新请求新地址）。切歌动画期间不播放/重试旧歌。
+function playOrRetry(){
+  if(SWITCH && SWITCH.running && SWITCH.running()) return;
+  if(audio.error){
+    if(current){
+      try { songUrlCache.delete(urlKey(current.id, currentQuality())); } catch(e){}
+      playSong(current, null, null, { keepPage: true }); // 重试保持当前页，不踢回首页
+    } else settlePlaybackFailure();
+    return;
+  }
+  if(!audio.src){
+    if(current) playSong(current, null, null, { keepPage: true }); // 重试保持当前页
+    else settlePlaybackFailure();
+    return;
+  }
+  if(audio.paused || audio.ended){
+    const mySeq = playSeq;
+    try { audio.play().catch(() => { if(mySeq !== playSeq) return; $('playBtn').classList.remove('loading'); settlePlaybackFailure(); }); }
+    catch(e){ if(mySeq !== playSeq) return; settlePlaybackFailure(); }
+  }
+}
 async function playSong(song, list, index, opts){
   if(SWITCH) SWITCH.abort();
   // opts.keepPage: 自动切歌/后台切歌保持当前页面（设置页、我的子页等不被踢回首页）；opts.keepPaused: 保持原播放/暂停状态
@@ -1339,7 +1370,7 @@ async function playSong(song, list, index, opts){
   if(!res?.url){
     failStreak++;
     if(queue.length > 1 && failStreak < Math.min(queue.length, 3)){ toast('这首歌暂时播不了，自动下一首'); step(1, { animate:false, keepPage:true, keepPaused:false }); }
-    else { failStreak = 0; toast('这首歌暂时播不了，稍后再试'); }
+    else { failStreak = 0; settlePlaybackFailure(); toast('这首歌暂时播不了，稍后再试'); }
     return;
   }
   failStreak = 0;
@@ -1350,7 +1381,7 @@ async function playSong(song, list, index, opts){
     $('playBtn').classList.remove('loading', 'playing');
     try { if(navigator.mediaSession) navigator.mediaSession.playbackState = 'paused'; } catch {}
   } else {
-    audio.play().catch(()=>{ $('playBtn').classList.remove('loading'); toast('播放失败，点一下播放键'); });
+    audio.play().catch(()=>{ if(seq !== playSeq) return; $('playBtn').classList.remove('loading'); if(!audio.error && !audio.paused) return; try { songUrlCache.delete(key); } catch(e){} settlePlaybackFailure(); toast('播放失败，点一下播放键'); });
   }
   clearTimeout(prefetchTimer);
   prefetchTimer = setTimeout(prefetchNextUrl, 1500);
@@ -1697,8 +1728,8 @@ $('playBtn').onclick = () => {
   if(SWITCH && SWITCH.running && SWITCH.running()) return; // 切歌动画进行中不操作旧歌
   haptic(6);
   pulsePlay();
-  if(!audio.src){ if(current) playSong(current); return; }
-  audio.paused ? audio.play() : audio.pause();
+  if(!audio.src){ if(current) playSong(current, null, null, { keepPage: true }); return; }
+  if(audio.paused || audio.ended || audio.error) playOrRetry(); else audio.pause();
 };
 // 按住播放键右滑到下一首重合 = 添加我喜欢；左滑到上一首重合 = 切换播放模式
 // 拖动时播放键像被拎起的玻璃：越拖越抬升（放大+朝拖动方向轻倾+阴影加深），两侧目标图标从中心展开，
@@ -1817,9 +1848,11 @@ audio.onended = () => { $('playBtn').classList.remove('playing'); stopLyricLoop(
 audio.onerror = () => {
   $('playBtn').classList.remove('loading');
   if(!audio.src) return;
+  // 失败当下先清本曲当前音质坏 URL 缓存（在 step 改写 current 之前），覆盖自动下一首与终态收停；点击重试处另做幂等兜底
+  if(current){ try { songUrlCache.delete(urlKey(current.id, currentQuality())); } catch(e){} }
   failStreak++;
   if(queue.length > 1 && failStreak < Math.min(queue.length, 3)){ toast('播放出错，自动下一首'); step(1, { animate:false, keepPage:true, keepPaused:false }); }
-  else { failStreak = 0; toast('播放出错，稍后再试'); }
+  else { failStreak = 0; settlePlaybackFailure(); toast('播放出错，稍后再试'); }
 };
 audio.preload = 'auto';
 // 进度条：可拖动 + 松手落点（拖动时滑块液态拉伸，落点后进度平滑过渡）
@@ -1937,6 +1970,8 @@ function paintLyricDepth(cur){
   if(cur === lyricDepthIdx) return;
   lyricDepthIdx = cur;
   const ls = isLandscapeUI();
+  // 收起态（竖屏且歌词隐藏）不给隐藏节点挂 .wc：继续播放时 syncLyric 推进索引也不挂，重开才挂回（闭环）
+  const wcAllowed = cur >= 0 && (ls || getComputedStyle($('lyricView')).display !== 'none');
   for(let i = 0; i < lyricEls.length; i++){
     const el = lyricEls[i];
     const k = cur < 0 ? 9 : Math.abs(i - cur);
@@ -1954,6 +1989,7 @@ function paintLyricDepth(cur){
     else { o = .32; s = .925; }
     el.style.opacity = o;
     el.style.transform = 'scale(' + s + ')';
+    el.classList.toggle('wc', wcAllowed && k <= 2); // 只给当前句±2句临时提升合成层，其余不常驻；收起态不挂（按需方案，省 GPU 内存）
   }
 }
 function wrapChars(el){
@@ -1999,6 +2035,8 @@ function startLyricLoop(){
   lyricRaf = requestAnimationFrame(lyricLoop);
 }
 function stopLyricLoop(){ if(lyricRaf){ cancelAnimationFrame(lyricRaf); lyricRaf = 0; } }
+// 撤掉全部歌词句的合成层提升并复位景深索引：收起/横竖屏切到隐藏态时调用，保证重开能重新挂回 .wc（闭环）
+function clearLyricWc(){ lyricDepthIdx = -2; for(const el of lyricEls) el.classList.remove('wc'); }
 function ensureLyric(id){
   if(!id || lyricLoadedId === id) return;
   lyricLoadedId = id;
@@ -2029,11 +2067,13 @@ function toggleLyric(show){
       ensureLyric(current.id);
     }
     fadeLyricIn();
+    lyricDepthIdx = -2; // 重开：强制重绘景深，立即把 .wc 合成层提升重新挂回当前句±2（收起时已清并复位）
+    paintLyricDepth(lastLyricIndex >= 0 ? lastLyricIndex : -1);
     const el = lyricEls[lastLyricIndex];
     if(el) lyricScrollTo(el, false);
     tickLyricLight();
     startLyricLoop();
-  } else stopLyricLoop();
+  } else { stopLyricLoop(); clearLyricWc(); } // 收起歌词：撤合成层提升并复位景深索引，避免退出后常驻、重开漏挂
 }
 // 横竖屏切换兜底：进入横屏即确保当前歌曲歌词已加载并居中点亮；转回竖屏按原内联显隐恢复景深与循环
 (function(){
@@ -2041,11 +2081,18 @@ function toggleLyric(show){
   function applyLyricMode(){
     try { if(typeof syncBarW === 'function') syncBarW(); } catch(e){}
     const ls = isLandscapeUI();
+    const lyricVisible = ls || getComputedStyle($('lyricView')).display !== 'none';
     lyricDepthIdx = -2;
+    if(!lyricVisible){
+      // 竖屏且歌词收起：横竖屏切换也不给隐藏元素挂 .wc，撤合成层并停循环（与收起闭环一致）
+      clearLyricWc();
+      stopLyricLoop();
+      return;
+    }
     paintLyricDepth(lastLyricIndex >= 0 ? lastLyricIndex : -1);
     if(ls && current && document.visibilityState !== 'hidden') ensureLyric(current.id);
     const el = lyricEls[lastLyricIndex];
-    if(el && (ls || $('lyricView').style.display !== 'none')) lyricScrollTo(el, false);
+    if(el) lyricScrollTo(el, false);
     tickLyricLight();
     stopLyricLoop();
     startLyricLoop();
@@ -2892,22 +2939,25 @@ async function openDaily(){
 }
 $('rowDaily').onclick = openDaily;
 // 歌单列表：SWR 缓存（先用缓存秒开，后台静默刷新；登录/增删后失效）
-let playlistsAt = 0, playlistsPending = false;
+let playlistsAt = 0, playlistsPending = false, plCacheGen = 0;
 function paintPlaylistCounts(data){
   if(data?.liked) $('likedCount').textContent = data.liked.trackCount + ' 首';
   if(data?.playlists) $('playlistCount').textContent = data.playlists.length + ' 个歌单';
 }
 function refreshPlaylists(){
   if(playlistsPromise) return playlistsPromise;
-  playlistsPromise = api('/api/playlists').then(r=>r.json()).catch(()=>null).then(data=>{
-    playlistsPromise = null;
+  const gen = plCacheGen;
+  const p = api('/api/playlists').then(r=>r.json()).catch(()=>null).then(data=>{
+    if(playlistsPromise === p) playlistsPromise = null; // 只清自己的在飞槽位，防失效重拉后旧请求晚到误清新请求
+    if(gen !== plCacheGen) return null; // 代次已失效（期间登录/加歌）：旧响应绝不写回列表缓存
     if(!data) return playlistsData;
     playlistsData = data; playlistsAt = Date.now();
     lsSet('mt-cache-playlists', data);
     paintPlaylistCounts(data);
     return data;
   });
-  return playlistsPromise;
+  playlistsPromise = p;
+  return p;
 }
 function schedulePlaylistsRefresh(){
   if(playlistsPromise || playlistsPending) return;
@@ -2926,8 +2976,48 @@ function loadPlaylists(){
   }
   return refreshPlaylists().then(d => d ?? null);
 }
+// 歌单曲目请求去重 + 30 秒 SWR 冷却 + 全量 id 比对（移植安卓 bug#2 修复，防重复请求与旧快照复活）
+const plInflight = new Map();
+const plLastFetchAt = new Map();
+function plTracksChanged(a, b){
+  if(!Array.isArray(a) || !Array.isArray(b)) return true;
+  if(a.length !== b.length) return true;
+  for(let i = 0, n = a.length; i < n; i++) if(a[i]?.id !== b[i]?.id) return true;
+  return false;
+}
+// 底层曲目拉取：写缓存前校验代次。跨代次（期间登录/加歌失效）旧响应不写缓存，
+// 但按最新代次追拉一份干净数据返回给等待者（最多 2 次防连环失效；不查 plInflight 无自链死锁），
+// 避免把「成功但被失效」误报成加载失败。仅首次请求即失败/无 tracks 才返回 null；跨代次但已到手有效数据时回退该数据，绝不空手误报。
+function fetchPlaylistTracksRaw(id, gen, chaseLeft){
+  return api('/api/playlist?id=' + id).then(r => r.json()).catch(() => null).then(d => {
+    if(!(d && Array.isArray(d.tracks))) return null;
+    if(gen !== plCacheGen){
+      // 跨代次：旧响应不写缓存（防旧快照复活），但按最新代次追拉干净数据；
+      // 追拉失败/耗尽时回退本次已到手的有效曲目，避免「成功但被失效」误报加载失败、丢数据
+      if(chaseLeft > 0) return fetchPlaylistTracksRaw(id, plCacheGen, chaseLeft - 1).then(fresh => fresh ?? d.tracks);
+      return d.tracks;
+    }
+    plLastFetchAt.set(id, Date.now());
+    memSet('pl:' + id, d.tracks);
+    return d.tracks;
+  });
+}
+function fetchPlaylistTracks(id){
+  id = Number(id) || 0;
+  if(!id) return Promise.resolve(null);
+  const inflight = plInflight.get(id);
+  if(inflight) return inflight;
+  const p = fetchPlaylistTracksRaw(id, plCacheGen, 2).finally(() => { if(plInflight.get(id) === p) plInflight.delete(id); });
+  plInflight.set(id, p);
+  return p;
+}
 function invalidatePlaylists(){
+  plCacheGen++; // 递增请求代次：失效前已发出未返回的请求晚到时一律不写缓存
   playlistsData = null; playlistsAt = 0;
+  playlistsPromise = null; // 解除列表去重锁，失效后可立即重新拉取
+  plLastFetchAt.clear();
+  plInflight.clear();
+  try { for(const k of Array.from(mem.keys())){ if(typeof k === 'string' && k.startsWith('pl:')) mem.delete(k); } } catch {}
   try { localStorage.removeItem('mt-cache-playlists'); } catch {}
 }
 let listSeq = 0;
@@ -2943,12 +3033,11 @@ async function openPlaylist(playlist, title, backTo){
   if(cached){
     renderTrackList(cached);
     bindListClick(cached);
-    // 后台刷新，有变化再重绘
-    api('/api/playlist?id='+playlist.id).then(r=>r.json()).catch(()=>null).then(data=>{
-      if(!data || seq !== listSeq) return;
-      const tracks = data.tracks ?? [];
-      memSet('pl:' + playlist.id, tracks);
-      if(tracks.length !== cached.length || tracks[0]?.id !== cached[0]?.id){
+    // 30 秒内刚拉过不重复请求；否则后台静默 SWR 刷新（请求去重），全量 id 比对有变化才重绘
+    if(Date.now() - (plLastFetchAt.get(Number(playlist.id)) || 0) < 30 * 1000) return;
+    fetchPlaylistTracks(playlist.id).then(tracks=>{
+      if(!tracks || seq !== listSeq) return;
+      if(plTracksChanged(cached, tracks)){
         renderTrackList(tracks);
         bindListClick(tracks);
       }
@@ -2956,13 +3045,12 @@ async function openPlaylist(playlist, title, backTo){
     return;
   }
   $('listBody').innerHTML = skeletonRows(8);
-  const data = await api('/api/playlist?id='+playlist.id).then(r=>r.json()).catch(()=>null);
+  const tracks = await fetchPlaylistTracks(playlist.id);
   if(seq !== listSeq) return;
-  const tracks = data?.tracks ?? [];
-  if(data) memSet('pl:' + playlist.id, tracks);
-  if(tracks.length) renderTrackList(tracks);
-  else $('listBody').innerHTML = '<div class="hottitle">' + (data ? '空歌单' : '加载失败，稍后再试') + '</div>';
-  bindListClick(tracks);
+  const list = tracks ?? [];
+  if(list.length) renderTrackList(list);
+  else $('listBody').innerHTML = '<div class="hottitle">' + (tracks ? '空歌单' : '加载失败，稍后再试') + '</div>';
+  bindListClick(list);
 }
 $('rowLiked').onclick = async () => {
   const data = await loadPlaylists();
@@ -2993,12 +3081,13 @@ $('rowSettings').onclick = () => { showPage('settings'); refreshAccountState(); 
 $('settingsBack').onclick = () => showPage('mine');
 function paintAccount(data){
   if(data?.loggedIn){ $('accountState').textContent = '已登录：' + data.nickname; $('loginBtnText').textContent = '重新扫码登录'; }
-  else { $('accountState').textContent = '未登录，歌单无法同步'; }
+  else { $('accountState').textContent = '未登录，歌单无法同步'; $('loginBtnText').textContent = '扫码登录'; }
 }
 async function refreshAccountState(){
   if(playlistsData) paintAccount(playlistsData);
+  const gen = plCacheGen;
   const data = await api('/api/playlists').then(r=>r.json()).catch(()=>null);
-  if(!data) return;
+  if(!data || gen !== plCacheGen) return; // 代次失效：旧响应不写回，防旧账号快照复活
   paintAccount(data);
   if(data.loggedIn){ playlistsData = data; playlistsAt = Date.now(); lsSet('mt-cache-playlists', data); paintPlaylistCounts(data); }
 }

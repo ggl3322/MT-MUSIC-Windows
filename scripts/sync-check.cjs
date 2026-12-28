@@ -5,9 +5,9 @@
 // 四文件夹一一对应四仓库，本脚本在四个文件夹里内容完全一致，
 // 只按所在文件夹名核对它自己的仓库，不能跨仓检查、也没有指定其它仓库的参数：
 //   J:\MT-MUSIC          -> ggl3322/MT-MUSIC          (网页版 mtzoey.xyz)
-//   J:\MT-MUSIC-Android  -> ggl3322/MT-MUSIC-Android
-//   J:\MT-MUSIC-iOS      -> ggl3322/MT-MUSIC-iOS
-//   J:\MT-MUSIC-Windows  -> ggl3322/MT-MUSIC-Windows
+//   J:\MTMUSIC\MT-MUSIC-Android  -> ggl3322/MT-MUSIC-Android
+//   J:\MTMUSIC\MT-MUSIC-iOS      -> ggl3322/MT-MUSIC-iOS
+//   J:\MTMUSIC\MT-MUSIC-Windows  -> ggl3322/MT-MUSIC-Windows
 //
 // 推送前跑一次确认待推清单，推送后再跑一次必须退出码 0 才算同步完成。
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
