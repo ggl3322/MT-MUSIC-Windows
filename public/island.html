@@ -67,6 +67,14 @@ html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-fam
 #closeBtn:hover{background:rgba(255,255,255,.24);border-color:rgba(255,255,255,.38)}
 #closeBtn:active{transform:scale(.86)}
 #closeBtn svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round}
+
+/* Liquid Glass v2 clear 令牌（与主界面 dock/加号共用：blur14 saturate1.3 填充30%） */
+:root{--mt-bdf-clear:blur(14px) saturate(1.3);--mt-fill-clear:rgba(23,18,25,.30);--mt-border:rgba(255,255,255,.16);--mt-border-w:1px}
+#island{background:var(--mt-fill-clear);-webkit-backdrop-filter:var(--mt-bdf-clear);backdrop-filter:var(--mt-bdf-clear);border:var(--mt-border-w) solid var(--mt-border)}
+.ibtn{-webkit-backdrop-filter:var(--mt-bdf-clear);backdrop-filter:var(--mt-bdf-clear);border-width:var(--mt-border-w)}
+@media (prefers-reduced-transparency: reduce){:root{--mt-bdf-clear:none;--mt-fill-clear:#1b161e}}
+@media (prefers-contrast: more){:root{--mt-border-w:2px;--mt-border:rgba(255,255,255,.85)}}
+
 </style>
 </head>
 <body>

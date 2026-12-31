@@ -548,6 +548,205 @@ html.ios .dock::after,html.ios .tabs::after,html.ios .iconbtn::after,html.ios .s
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
 }
+/* ===== MT Music · Liquid Glass v2 令牌与材质覆盖（预览注入，仅换玻璃材质，不动布局/功能） ===== */
+:root{
+  /* 两套统一令牌：三端共用同一组数值 */
+  --mt-bdf-reg: blur(24px) saturate(1.4);
+  --mt-bdf-clear: blur(14px) saturate(1.3);
+  --mt-fill-reg: rgba(23,18,25,.65);
+  --mt-fill-clear: rgba(23,18,25,.30);
+  --mt-clear-dim: 0;
+  --mt-sheen: radial-gradient(130% 90% at 50% -30%, rgba(255,255,255,.20) 0%, rgba(255,255,255,.055) 42%, rgba(255,255,255,0) 68%);
+  --mt-sheen-solid: radial-gradient(130% 90% at 50% -30%, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 70%);
+  --mt-border: rgba(255,255,255,.16);
+  --mt-border-w: 1px;
+  --mt-shadow: 0 16px 40px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.15), inset 0 -1px 0 rgba(0,0,0,.20);
+  --mt-content-fill: rgba(17,13,19,.56);
+  --mt-content-border: rgba(255,255,255,.075);
+  --mt-content-shadow: 0 10px 28px rgba(0,0,0,.18);
+  --mt-ring-opacity: 1;
+  --mt-ring: linear-gradient(138deg, rgba(255,255,255,.72) 0%, rgba(205,232,255,.36) 11%, rgba(255,255,255,.13) 26%, rgba(255,255,255,.025) 47%, rgba(255,255,255,.05) 63%, rgba(255,213,240,.15) 81%, rgba(255,255,255,.52) 100%);
+  --mt-label-on-glass: rgba(255,255,255,.96);
+  --mt-accent: #fff; /* 颜色预算：标签全单色白；不引入独立色相，强调只落在播放键的白色层级 */
+}
+
+/* clear 玻璃浮在亮色封面上自动加约 35% 暗层（按封面平均亮度切换 data-cover） */
+html[data-cover="bright"]{ --mt-clear-dim: .35; }
+
+/* ---------- regular：文字多的功能表面（sheet / 更新横幅 / 顶栏搜索与圆钮 / tabs / 转盘） ---------- */
+#sheet,
+#updateBanner,
+#cwWheel,
+.iconbtn.glass,
+.searchbar.glass,
+.tabs.glass{
+  background:
+    var(--mt-sheen),
+    linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.012) 42%, rgba(255,255,255,0) 72%),
+    var(--mt-fill-reg);
+  -webkit-backdrop-filter: var(--mt-bdf-reg);
+  backdrop-filter: var(--mt-bdf-reg);
+  border: var(--mt-border-w) solid var(--mt-border);
+  box-shadow: var(--mt-shadow);
+  color: var(--mt-label-on-glass);
+}
+
+/* ---------- clear：仅浮在封面上的 dock、加号按钮（Windows 灵动岛在正式改动里共用同一令牌） ---------- */
+#dock,
+.addbtn{
+  color: var(--mt-label-on-glass);
+  border: var(--mt-border-w) solid var(--mt-border);
+  box-shadow: var(--mt-shadow);
+  -webkit-backdrop-filter: var(--mt-bdf-clear);
+  backdrop-filter: var(--mt-bdf-clear);
+}
+#dock{
+  background:
+    linear-gradient(rgba(0,0,0,var(--mt-clear-dim)), rgba(0,0,0,var(--mt-clear-dim))),
+    var(--mt-sheen),
+    linear-gradient(155deg, rgba(255,255,255,.10), rgba(255,255,255,.02) 46%, rgba(255,255,255,.06)),
+    var(--mt-fill-clear);
+}
+.addbtn{
+  background:
+    linear-gradient(rgba(0,0,0,var(--mt-clear-dim)), rgba(0,0,0,var(--mt-clear-dim))),
+    var(--mt-sheen),
+    linear-gradient(155deg, rgba(255,255,255,.12), rgba(255,255,255,.03) 46%, rgba(255,255,255,.07)),
+    var(--mt-fill-clear);
+}
+
+/* 镜面高光边：只给功能性玻璃留一层，强度比旧 iOS 配方收约四分之一 */
+#dock::before,
+.tabs::before,
+.iconbtn::before,
+.searchbar::before,
+.addbtn::before,
+#updateBanner::before,
+#sheet::before,
+#cwWheel::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  padding:1px;
+  box-sizing:border-box;
+  pointer-events:none;
+  z-index:2;
+  opacity:var(--mt-ring-opacity);
+  background:var(--mt-ring);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask-composite:exclude;
+}
+.iconbtn,.searchbar,.addbtn{ position:relative; }
+
+/* ---------- 内容层：半透明深色填充，不带实时模糊 ---------- */
+.menu.glass.group{
+  background: var(--mt-content-fill);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: var(--mt-border-w) solid var(--mt-content-border);
+  box-shadow: var(--mt-content-shadow);
+}
+#listBody .srow,
+#searchBody .srow,
+#searchBody .hrow{
+  background: rgba(17,13,19,.42);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.055);
+}
+#listBody .srow:active,
+#searchBody .srow:active,
+#searchBody .hrow:active{ background: rgba(17,13,19,.58); }
+
+/* ---------- Click Wheel：三层叠玻璃收成一层（转盘留 regular 玻璃；屏幕底与中心键去模糊） ---------- */
+#cwScreen{
+  background: var(--mt-content-fill);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: var(--mt-border-w) solid var(--mt-content-border);
+  box-shadow: 0 14px 38px rgba(0,0,0,.20);
+}
+#cwCenter{
+  background: rgba(255,255,255,.15);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 1px solid rgba(255,255,255,.22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.20), 0 4px 14px rgba(0,0,0,.18);
+}
+
+/* ---------- 滚动边缘效果：歌单/搜索列表滚到顶栏、dock 交界处渐隐模糊带 ---------- */
+.scroll{ position: relative; }
+.scroll::before,
+.scroll::after{
+  content:"";
+  display:block;
+  position:sticky;
+  left:0;
+  right:0;
+  height:22px;
+  z-index:4;
+  pointer-events:none;
+  opacity:0;
+  transition:opacity .2s var(--ease);
+  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+  backdrop-filter: blur(8px) saturate(1.1);
+}
+.scroll::before{
+  top:0;
+  margin-bottom:-22px;
+  background:linear-gradient(180deg, rgba(20,16,22,.44), rgba(20,16,22,0));
+  -webkit-mask-image:linear-gradient(#000,transparent);
+  mask-image:linear-gradient(#000,transparent);
+}
+.scroll::after{
+  bottom:0;
+  margin-top:-22px;
+  background:linear-gradient(0deg, rgba(20,16,22,.46), rgba(20,16,22,0));
+  -webkit-mask-image:linear-gradient(transparent,#000);
+  mask-image:linear-gradient(transparent,#000);
+}
+.scroll.can-up::before,
+.scroll.can-down::after{ opacity:1; }
+
+/* 颜色预算：玻璃上的标签保持单色白；强调色不另起色相，只给播放键保留最亮的白色层级 */
+#dock .btn,
+.tabs .tab,
+#cwWheel .cwWBtn{ color: var(--mt-label-on-glass); }
+#playBtn.play{ color: var(--mt-accent); }
+
+/* ---------- 无障碍回退 ---------- */
+@media (prefers-reduced-transparency: reduce){
+  :root, html[data-cover="bright"]{
+    --mt-bdf-reg: none;
+    --mt-bdf-clear: none;
+    --mt-fill-reg: #1b161e;
+    --mt-fill-clear: #1b161e;
+    --mt-clear-dim: 0;
+    --mt-content-fill: #1b161e;
+    --mt-sheen: var(--mt-sheen-solid);
+    --mt-ring-opacity: 0;
+  }
+}
+@media (prefers-contrast: more){
+  :root{
+    --mt-border-w: 2px;
+    --mt-border: rgba(255,255,255,.85);
+    --mt-content-border: rgba(255,255,255,.58);
+  }
+}
+
+/* html.ios 旧配方对齐令牌（iOS/Windows 生效时覆盖 36-44px/saturate1.9-2 旧参数） */
+html.ios #sheet,html.ios #updateBanner,html.ios #cwWheel,html.ios .iconbtn.glass,html.ios .searchbar.glass,html.ios .tabs.glass,html.ios body.sheet-open #app .glass{
+  -webkit-backdrop-filter:var(--mt-bdf-reg);backdrop-filter:var(--mt-bdf-reg);
+}
+html.ios #dock,html.ios .addbtn,html.ios body.sheet-open #app #dock,html.ios body.sheet-open #app .addbtn{
+  -webkit-backdrop-filter:var(--mt-bdf-clear);backdrop-filter:var(--mt-bdf-clear);
+}
+html.ios .menu.glass.group,html.ios #cwScreen,html.ios #cwCenter{
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+
 </style>
 </head>
 <body>
@@ -613,9 +812,9 @@ html.ios .dock::after,html.ios .tabs::after,html.ios .iconbtn::after,html.ios .s
       <div class="mrow" id="aboutRow"><div class="t"><b>关于</b><span>MT Music · By：hlll</span></div><div class="arr">›</div></div>
       <div id="aboutBox" style="display:none">
         MT Music<br>作者：hlll<br>自研音乐播放器，玻璃封面页，点封面看歌词。<br>
-        仓库：github.com/ggl3322/MT-MUSIC-Windows<br>版本：0.3.0
+        仓库：github.com/ggl3322/MT-MUSIC-Windows<br>版本：0.3.1-lite
       </div>
-      <div class="mrow" id="updateRow"><div class="t"><b>检查更新</b><span id="updateState">当前版本 0.3.0</span></div><div class="arr">›</div></div>
+      <div class="mrow" id="updateRow"><div class="t"><b>检查更新</b><span id="updateState">当前版本 0.3.1-lite</span></div><div class="arr">›</div></div>
       <div class="mrow" id="loginRow"><div class="t"><b id="loginBtnText">扫码登录</b><span>用网易云 App 扫一扫，同步我喜欢的音乐和歌单</span></div><div class="arr">›</div></div>
     </div>
     <div id="qrBox" style="display:none;text-align:center;margin-top:28px">
@@ -886,7 +1085,7 @@ async function keepAlive(){
   }
 }
 keepAlive();
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.3.1-lite';
 // 应用内更新检查：各端只看各端新仓库（旧统一仓库 MT-MUSIC 与旧 v* 标签不再使用）
 const UPDATE_REPOS = { android: 'ggl3322/MT-MUSIC-Android', ios: 'ggl3322/MT-MUSIC-iOS', windows: 'ggl3322/MT-MUSIC-Windows' };
 // 下载线路：国内加速优先；GitHub 原站放最后。下载交给系统浏览器，App 内不再跳 GitHub 错误页
@@ -3275,6 +3474,47 @@ initIslandSetting();
 const prefetchHot = () => { if(!hotData && !hotPromise) fetchHot(); };
 if('requestIdleCallback' in window) requestIdleCallback(prefetchHot, { timeout: 1200 });
 else setTimeout(prefetchHot, 600);
+</script>
+
+<script>
+/* Liquid Glass v2: 亮封面暗层 + 滚动边缘状态 */
+(function(){
+  var cache={}, cur='';
+  function applyBright(url){
+    if(!url || url===cur) return; cur=url;
+    if(cache[url]!=null){ document.documentElement.toggleAttribute('data-cover', false); if(cache[url]>=150) document.documentElement.setAttribute('data-cover','bright'); else document.documentElement.removeAttribute('data-cover'); return; }
+    var img=new Image(); img.crossOrigin='anonymous';
+    img.onload=function(){ try{
+      var c=document.createElement('canvas'); c.width=c.height=16;
+      var x=c.getContext('2d'); x.drawImage(img,0,0,16,16);
+      var d=x.getImageData(0,0,16,16).data, s=0, n=0;
+      for(var i=0;i<d.length;i+=4){ s+=0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]; n++; }
+      var luma=s/n; cache[url]=luma;
+      if(cur===url){ if(luma>=150) document.documentElement.setAttribute('data-cover','bright'); else document.documentElement.removeAttribute('data-cover'); }
+    }catch(e){} };
+    img.onerror=function(){};
+    img.src=url;
+  }
+  function watchCover(){
+    ['coverImgA','coverImgB'].forEach(function(id){
+      var el=document.getElementById(id); if(!el) return;
+      new MutationObserver(function(){ if(el.src) applyBright(el.src); }).observe(el,{attributes:true,attributeFilter:['src']});
+      if(el.src) applyBright(el.src);
+    });
+  }
+  function updScroll(el){
+    var up=el.scrollTop>4, down=el.scrollTop+el.clientHeight<el.scrollHeight-4;
+    el.classList.toggle('can-up',up); el.classList.toggle('can-down',down);
+  }
+  function watchScroll(){
+    document.querySelectorAll('.scroll').forEach(function(el){
+      el.addEventListener('scroll',function(){updScroll(el);},{passive:true}); updScroll(el);
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){watchCover();watchScroll();});
+  else { watchCover(); watchScroll(); }
+  setInterval(function(){ document.querySelectorAll('.scroll').forEach(updScroll); },1500);
+})();
 </script>
 </body>
 </html>
